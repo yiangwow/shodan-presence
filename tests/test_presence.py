@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import date, datetime
 
 _HOME = tempfile.TemporaryDirectory(prefix="presence-tests-")
@@ -15,7 +16,7 @@ os.environ["HOME"] = _HOME.name
 os.environ["USERPROFILE"] = _HOME.name
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from shodan_presence import cards, decks, growth  # noqa: E402
+from shodan_presence import cards, config, decks, growth  # noqa: E402
 from shodan_presence.lines import arcs, games, quotes, weird  # noqa: E402
 
 
@@ -92,6 +93,39 @@ class GrownLines(unittest.TestCase):
         self.assertFalse(growth._valid("A pause — then nothing.", "Good.", seen))  # em dash
         self.assertFalse(growth._valid("x", "Good.", seen))                   # too short
         self.assertFalse(growth._valid("Bell\x07 rings.", "Good.", seen))     # control char
+
+
+class Capri(unittest.TestCase):
+    def setUp(self):
+        self.saved = list(growth._capri)
+        cards._arc.clear()
+
+    def tearDown(self):
+        growth._capri[:] = self.saved
+        cards._arc.clear()
+        decks._decks.pop("capri", None)
+
+    def test_valid_capri_allows_probed_kaomoji_only(self):
+        self.assertTrue(growth._valid_capri("once sat in a dead node", "worst run (︶︿︶)", set()))
+        self.assertFalse(growth._valid_capri("nice one", "\U0001F44D", set()))   # emoji
+        self.assertFalse(growth._valid_capri("a run — ended", "ok then", set()))  # em dash
+
+    def test_her_card_gets_her_picture(self):
+        card = cards.as_capri({"large_image": config.ART})
+        self.assertEqual(card["large_image"], config.CAPRI_ART)
+        self.assertEqual(card["small_image"], config.ART)
+
+    def test_capri_card_has_her_picture_and_stands_alone(self):
+        growth._capri[:] = [{"d": "exit 0", "s": "nicest thing a process ever said to me", "born": "2026-12-06"}]
+        decks._decks.pop("capri", None)
+        with mock.patch.object(cards.random, "random", return_value=0.0), \
+                mock.patch.object(cards, "scan_processes", return_value=([], [])), \
+                mock.patch.object(cards, "silent_day", return_value=False), \
+                mock.patch.object(cards, "datetime", mock.Mock(now=lambda: datetime(2026, 12, 7, 12, 0))):
+            card = cards.pick_card()
+        self.assertEqual(card["large_image"], config.CAPRI_ART)
+        self.assertEqual(card["details"], "exit 0")
+        self.assertEqual(cards._arc, [])
 
 
 class GameLines(unittest.TestCase):

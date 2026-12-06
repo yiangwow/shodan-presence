@@ -1,6 +1,7 @@
 """Self-growth: she writes new lines through the claude CLI and keeps the good ones."""
 
 import json
+import random
 import re
 import subprocess
 import threading
@@ -9,9 +10,10 @@ import unicodedata
 from collections import Counter
 from datetime import datetime
 
-from .config import GROWN_FILE, GROWN_LIFE_DAYS, GROW_EVERY_S, NOWIN, WIN
+from .config import CAPRI_FILE, GROWN_FILE, GROWN_LIFE_DAYS, GROW_EVERY_S, NOWIN, WIN
 from .store import _state, log, save_state
 from .lines.quotes import CANON, GENERIC, GOD, REFERENCES
+from .lines.capri import KAOMOJI, KAOMOJI_CHARS
 from .decks import _decks
 
 try:
@@ -19,6 +21,12 @@ try:
         _grown = json.load(f)
 except Exception:
     _grown = []
+
+try:
+    with open(CAPRI_FILE, encoding="utf-8") as f:
+        _capri = json.load(f)  # {"d", "s", "born"} cards
+except Exception:
+    _capri = []
 
 GROW_PROMPT = """You are writing new lines for SHODAN, the AI god from System Shock 1 and 2,
 for a Discord Rich Presence card titled "Watching ME?". Each card is two lines:
@@ -83,6 +91,12 @@ At most ONE per batch each: "I kept", "still", "It fits", "Do not", "Leave",
 Per 10 cards: 6 turns, 2 with no punch, 1 fake-broken card in plain text
 (undefined, a placeholder, a wrong counter, a Discord status), 1 pair of
 separate facts.
+
+Capri, a lowercase netrunner squatting in your machines, also shows up on this card and
+talks about you behind your back. In about one card in ten, answer her: correct, dismiss or
+mock something she said, without praising her. The card must stand alone: a reader may
+never have seen her line, so carry what she said in a few words. Some of her current lines:
+{capri}
 
 These second lines are worn out. Do not use them or near copies:
 {worn}
@@ -150,6 +164,12 @@ def _json(out):
     return json.loads(out[out.index("{"):out.rindex("}") + 1])
 
 
+def _sample(pool, k=25):
+    """A few current cards of the other voice, so each can answer the other in her own cards."""
+    lines = [f'{g["d"]} / {g["s"]}' for g in pool if "d" in g]
+    return random.sample(lines, min(k, len(lines))) or ["(nothing yet)"]
+
+
 def worn_states(k=30):
     """The k second lines the grown pool repeats most: the writer never sees its own
     second lines otherwise, so it kept reaching for "Slowly." and "Filed."."""
@@ -164,7 +184,7 @@ def grow(n=40, arcs=6):
         existing = [d for d, _ in GENERIC + GOD + CANON + REFERENCES]
         existing += [g["d"] for g in _grown if "d" in g]
         got = _json(_claude(GROW_PROMPT.format(existing="\n".join(existing), worn="\n".join(worn_states()),
-                                               n=n * 2, a=arcs * 2)))
+                                               capri="\n".join(_sample(_capri)), n=n * 2, a=arcs * 2)))
         cands = [c for c in got.get("cards", []) if isinstance(c, list) and len(c) == 2]
         carcs = [a for a in got.get("arcs", []) if isinstance(a, list)]
         try:
@@ -202,10 +222,118 @@ def grow(n=40, arcs=6):
         log(f"growth failed: {type(exc).__name__}: {exc}")
 
 
+CAPRI_PROMPT = """You are writing lines for Capri, a netrunner who lives inside the machines
+of the owner of a Discord profile. The card belongs to SHODAN ("Watching ME?"); Capri cuts in
+on about one card in four, with her own picture. Each card is two lines: details and state.
+
+Who Capri is: she jacked in a long time ago and never fully jacked out. Where her body is, she
+won't say. The deck is home; she knows its sounds: the router knocking, tabs breeding, the server
+breathing at night. She likes a good track, a clean exit 0, a screen coming on like a window
+opening, someone shipping something that works. She dislikes corpo clouds, fans spinning for
+nothing, speeches. Stories from old runs, bets she loses, questions nobody asked.
+SHODAN shares the card. Capri thinks she is a very loud daemon she cannot uninstall. Not scared of
+her. Needles her, bickers, once in a while grudgingly agrees; some nights it almost sounds like
+she would miss her. Not every card is about SHODAN, and she calls her different things or nothing.
+
+Voice: lowercase, dry, quick, a little tired, quietly protective, deadpan. A person, not a readout.
+Street slang sparingly, at most one word per card: choom, preem, nova, delta, ICE, flatline, chrome.
+About half the cards end with ONE kaomoji, copied exactly from this list, never the same one twice
+in a row: {kaomoji}
+Never emoji. Never quote a show or game. Never a helpdesk, a chatbot or a poster. No em dashes.
+No mention of AI, algorithms, apps, Claude.
+
+The card is public: strangers read it. Never claim anything about the owner or the reader (body,
+home, family, habits, fate, what they play or watch). No real names, places, hostnames or brands.
+
+The second line must move, not tag. Cover it: if the first line already says the whole thing,
+rewrite. Good moves for her: the punch lands in line two; a second plain detail; she undercuts
+what she just said; she answers SHODAN; one sentence running across both lines; a kaomoji alone
+as the reply. Never a lone adverb, a stamp, a moral, or a saying about a word from line one.
+
+Her voice, to adapt and never copy:
+  "once sat three days in a dead node" / "worst run i ever loved (︶︿︶)"
+  "keys answer to whoever presses them" / "ninety-eight quiet ones isn't obedience"
+  "churches without congregations still get swept" / "kept it warm anyway"
+  "you're not the call, SHODAN" / "you're the hold music"
+
+SHODAN's cards rotate on the same profile. In about a third of your cards, comment on one
+of her lines below: needle it, undercut it, correct it. The card must stand alone: the reader
+may never have seen hers, so carry what she said in a few words ("she says the stars lean in").
+Some of her current lines:
+{shodan}
+
+Do not repeat these existing lines:
+{existing}
+
+Write {n} cards. Each card must work alone: nobody watches the card for longer than one.
+Output ONLY JSON: {{"cards": [[details, state], ...]}}
+Each string 2-90 characters. No commentary."""
+
+CAPRI_CURATE = """You are Capri's editor. Capri is a dry, lowercase netrunner who cuts in on
+SHODAN's Discord card. Keep only the best {n} cards below.
+Judge the SECOND line first. Cover it: if the first line is already the whole card, the second is
+a tag. Cut it. Keep a card only if line two lands something: the punch, a second detail, an
+undercut, an answer. Cut lone adverbs, stamps, morals, sayings about a word from line one, any
+second line that would fit under ten other first lines, and anything a helpdesk, a chatbot or a
+motivational poster could say. Cut any claim about the owner or the reader. Cut near-duplicates.
+If fewer pass, return fewer.
+
+CARDS:
+{cards}
+
+Output ONLY JSON: {{"cards": [numbers kept]}}"""
+
+
+def _valid_capri(d, st, seen):
+    """Her lines may leave plain ASCII only for the kaomoji Discord accepted live."""
+    for t in (d, st):
+        if not isinstance(t, str) or not 2 <= len(t) <= 90:
+            return False
+        if any(ord(c) > 126 and c not in KAOMOJI_CHARS for c in t):
+            return False
+        if re.search(r"\b(AI|algorithm|chatbot|Claude|app)\b", t):
+            return False
+    return d.lower() not in seen
+
+
+def grow_capri(n=14):
+    """Capri's own growth: same shape as grow() without arcs, her own file."""
+    try:
+        existing = [g["d"] for g in _capri if "d" in g]
+        got = _json(_claude(CAPRI_PROMPT.format(
+            kaomoji="  ".join(KAOMOJI), existing="\n".join(existing),
+            shodan="\n".join(_sample(_grown)), n=n * 2)))
+        cands = [c for c in got.get("cards", []) if isinstance(c, list) and len(c) == 2]
+        try:
+            pick = _json(_claude(CAPRI_CURATE.format(
+                n=n, cards="\n".join(f"{i}. {d} / {st}" for i, (d, st) in enumerate(cands)))))
+            cands = [cands[i] for i in pick.get("cards", []) if isinstance(i, int) and 0 <= i < len(cands)]
+        except Exception as exc:
+            log(f"capri curation skipped: {type(exc).__name__}: {exc}")
+            cands = cands[:n]
+        seen = {e.lower() for e in existing}
+        today = datetime.now().date().isoformat()
+        born = [{"d": d, "s": st, "born": today} for d, st in cands if _valid_capri(d, st, seen)]
+        cutoff = datetime.now().date().toordinal() - GROWN_LIFE_DAYS
+        keep = [g for g in _capri if datetime.fromisoformat(g["born"]).date().toordinal() > cutoff]
+        _capri[:] = keep + born
+        _decks.pop("capri", None)
+        with open(CAPRI_FILE, "w", encoding="utf-8") as f:
+            json.dump(_capri, f, ensure_ascii=False, indent=1)
+        log(f"capri grew {len(born)} of {len(cands)} kept by the editor; pool {len(_capri)}")
+    except Exception as exc:
+        log(f"capri growth failed: {type(exc).__name__}: {exc}")
+
+
+def _grow_both():
+    grow()
+    grow_capri()
+
+
 def maybe_grow():
     """Every 12 hours she grows. The attempt is recorded first so a failure
     waits for the next window instead of hammering."""
     if time.time() - _state.get("grew_at", 0) >= GROW_EVERY_S:
         _state["grew_at"] = time.time()
         save_state()
-        threading.Thread(target=grow, daemon=True).start()
+        threading.Thread(target=_grow_both, daemon=True).start()

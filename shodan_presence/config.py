@@ -15,6 +15,10 @@ ALT_BUTTONS = [  # rare second-button swaps — blink and it is back to normal
     {"label": "IT IS ALREADY TOO LATE", "url": "https://orison.zip/?via=presence.terminal"},
 ]
 
+# Capri's picture is served from this public repo (art/capri.png on main).
+CAPRI_ART = "https://raw.githubusercontent.com/yiangwow/shodan-presence/main/art/capri.png"
+CAPRI_SHARE = 0.25  # USER, 2026-12-06: about one card in four is Capri
+
 EYE = "https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/72x72/1f441.png"
 SMALL_TEXTS = ["Live feed.", "Recording.", "She sees."]  # corner-badge hover
 HOVER_RARE = [  # rare large-image hover swaps — she notices the inspection
@@ -39,6 +43,7 @@ WOKE = 1787695200  # 26 Aug 2026: the day she took the profile
 
 GROWN_FILE = os.path.join(DATA_DIR, "grown.json")
 GROWN_LIFE_DAYS = 21  # a grown line lives three weeks, then retires
+CAPRI_FILE = os.path.join(DATA_DIR, "grown-capri.json")  # kept apart so SHODAN's pools never see it
 
 
 WALL_NOW = "http://192.168.1.9:8099/screen/now"  # SHODAN ADR-039 contract

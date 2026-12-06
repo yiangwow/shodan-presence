@@ -11,6 +11,8 @@ from .config import (
     ALT_BUTTONS,
     ART,
     BUTTONS,
+    CAPRI_ART,
+    CAPRI_SHARE,
     EPOCH,
     EYE,
     HOVER_RARE,
@@ -44,7 +46,8 @@ from .lines.quotes import (
 from .lines.weird import WEIRD
 from .lines.arcs import ARCS
 from .lines.games import REACTIVE
-from .growth import _grown
+from .lines.capri import CAPRI_HOVER, SHODAN_BADGE
+from .growth import _capri, _grown
 from .wall import _wall
 from .processes import _first_seen, scan_processes
 from .decks import draw
@@ -90,6 +93,15 @@ _cycle = {"n": 6}  # rotations since last game/tool narration (6 = due now)
 def specimen_count():
     # deterministic from wall clock so it survives restarts and only climbs
     return 8_400_000 + int((time.time() - 1_767_225_600) * 0.7)  # ref: 1 Jan 2026
+
+
+def as_capri(card):
+    """Capri has the card: her picture large, SHODAN's box in the corner badge."""
+    card["large_image"] = CAPRI_ART
+    card["large_text"] = random.choice(CAPRI_HOVER)
+    card["small_image"] = ART
+    card["small_text"] = SHODAN_BADGE
+    return card
 
 
 def pick_card():
@@ -162,6 +174,11 @@ def pick_card():
     if now.hour < 6 and random.random() < 0.18:  # she degrades at night
         card["details"], card["state"] = draw("glitch", GLITCH + WEIRD)
         return card
+
+    capri_cards = [(g["d"], g["s"]) for g in _capri if "d" in g]
+    if capri_cards and random.random() < CAPRI_SHARE:  # Capri cuts in, one card on its own
+        card["details"], card["state"] = draw("capri", capri_cards)
+        return as_capri(card)
 
     roll = random.random()
 

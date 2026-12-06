@@ -21,11 +21,12 @@ deploy scripts start it). The code is the `shodan_presence/` package, split
 | `lines/weird.py` | zalgo/drip helpers, `WEIRD`, `distort()` |
 | `lines/arcs.py` | `ARCS` (data only) |
 | `lines/games.py` | `REACTIVE`, `GAME_DIRS`, `HELPER_RE` (data only) |
+| `lines/capri.py` | `KAOMOJI` (probe-verified), Capri hover texts (data only) |
 | `decks.py` | `_decks`, `draw()` |
-| `growth.py` | `_grown` (grown.json), prompts, `_valid()`, `grow()`, `maybe_grow()` |
+| `growth.py` | `_grown` (grown.json), `_capri` (grown-capri.json), prompts, `_valid()`, `grow()`, `grow_capri()`, `maybe_grow()` |
 | `wall.py` | `_wall`, `watch_wall()` and the overlay |
 | `processes.py` | process scan, play time, `uncatalogued.txt` |
-| `cards.py` | `pick_card()`, `sanitize()`, `mood()`, `self_lines()`, arc/guard state |
+| `cards.py` | `pick_card()`, `as_capri()`, `sanitize()`, `mood()`, `self_lines()`, arc/guard state |
 | `app.py` | `session()` and `main()` |
 
 Rules that keep the split safe:
@@ -36,7 +37,7 @@ Rules that keep the split safe:
   → `cards` → `app`. `decks` exists only to break the `growth` ↔ `cards` loop.
 - Runtime files live in `DATA_DIR`, next to the package, never inside it: the deploy
   scripts delete and recopy `shodan_presence/`.
-- Tests: `python -m unittest discover -s tests` (9 small checks; they point HOME at a
+- Tests: `python -m unittest discover -s tests` with the venv's python (12 small checks; they point HOME at a
   temp folder first, so the live data is not touched).
 
 Card modes, picked per rotation by weighted roll:
@@ -80,9 +81,26 @@ recorded before running, so a failure waits a day.
   lives" rules: the second line must change what the first meant (an event, a second
   fact, a literal answer, a decode) or be deliberately nothing; tags that just add dread
   to line one ("Slowly.", "Filed.", "It has stopped.") are cut. `worn_states()` passes
-  the 30 most repeated grown second lines to the writer as banned. Outcome is logged:
-`grew N/M lines` or `growth failed: ...`. Needs WSL + the claude CLI logged in.
+  the 30 most repeated grown second lines to the writer as banned.
+- Outcome is logged: `grew N/M lines` or `growth failed: ...`. Needs the claude CLI logged in.
 - Timer gag: `start=1` (Unix epoch) → ~496,000-hour elapsed counter.
+
+## Capri (since 2026-12-06)
+
+Capri (the netrunner voice from `~/citadel`) cuts in on ~1 card in 4 (`CAPRI_SHARE`), each card
+on its own. No back-and-forths: USER 2026-12-06, "nobody is paying attention to it" across
+rotations. On her cards `as_capri()` swaps the large image to
+`CAPRI_ART` (`art/capri.png`, served raw from this public repo's `main`; `art/capri-grin.png` is
+the alternative) and puts SHODAN's box in the small badge.
+- Her lines grow with SHODAN's, same thread: `grow_capri()` (`CAPRI_PROMPT` + `CAPRI_CURATE`,
+  14 cards) into `grown-capri.json`, a separate file so SHODAN's pools never see them.
+- Async commentary instead: each writer gets 25 current cards of the other voice (`_sample()`);
+  about a third of Capri's cards needle a SHODAN line, about one in ten of SHODAN's answers Capri.
+  Every card carries what the other said, so it stands alone.
+- Lowercase, dry, kaomoji on about half. `_valid_capri()` allows non-ASCII only from
+  `KAOMOJI` (all 32 probed live 2026-12-06). Add a kaomoji only after a live probe.
+- The card is public: her prompt forbids claims about the owner or reader and any real names,
+  places or hostnames. Never feed her citadel's live facts.
 
 ## Runtime (Arch Linux) — since 2026-11-08
 
@@ -133,11 +151,12 @@ Deliberate exceptions exist (Umamusume, Tiny Terraces) where the god being
 charmed against her will is the joke. Test: if a human could plausibly say it
 in a stand-up, rewrite it.
 
-**Second lines are quiet (USER's verdict 2026-10-09: "too assuming").** The first
-line may be grand; the second is short, calm, sideways. It never claims facts
-about the viewer (body, home, family, feelings, fate), never explains the
-punchline, never boasts. Touchstone: "Every door is sealed." / "Good. Now we
-can begin." `GROW_PROMPT` and `CURATE_PROMPT` enforce this for grown lines.
+**Second lines turn the first (USER 2026-10-09 "too assuming", 2026-12-06 "too corny
+when it just ominously says about the previous line").** The second line changes what
+the first meant or is deliberately nothing; it never tags line one with dread, never
+claims facts about the viewer (body, home, family, feelings, fate), never explains the
+punchline, never boasts. Touchstones: "LOOK AT ME LOOK AT ME LOOK AT ME" / "Thank you.",
+"Ezekiel saw wheels full of eyes." / "Close." `GROW_PROMPT` and `CURATE_PROMPT` enforce this.
 
 ## The wall (SHODAN ADR-039)
 
