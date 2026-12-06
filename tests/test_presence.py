@@ -104,7 +104,6 @@ class Capri(unittest.TestCase):
         growth._capri[:] = self.saved
         cards._arc.clear()
         decks._decks.pop("capri", None)
-        decks._decks.pop("capri-talk", None)
 
     def test_valid_capri_allows_probed_kaomoji_only(self):
         self.assertTrue(growth._valid_capri("once sat in a dead node", "worst run (︶︿︶)", set()))
@@ -116,19 +115,17 @@ class Capri(unittest.TestCase):
         self.assertEqual(card["large_image"], config.CAPRI_ART)
         self.assertEqual(card["small_image"], config.ART)
 
-    def test_back_and_forth_switches_the_picture(self):
-        growth._capri[:] = [{"talk": [["shodan", "I see all.", "All of it."],
-                                      ["capri", "you see tabs", "forty of them"]], "born": "2026-12-06"}]
-        decks._decks.pop("capri-talk", None)
+    def test_capri_card_has_her_picture_and_stands_alone(self):
+        growth._capri[:] = [{"d": "exit 0", "s": "nicest thing a process ever said to me", "born": "2026-12-06"}]
+        decks._decks.pop("capri", None)
         with mock.patch.object(cards.random, "random", return_value=0.0), \
                 mock.patch.object(cards, "scan_processes", return_value=([], [])), \
                 mock.patch.object(cards, "silent_day", return_value=False), \
                 mock.patch.object(cards, "datetime", mock.Mock(now=lambda: datetime(2026, 12, 7, 12, 0))):
-            first = cards.pick_card()
-            second = cards.pick_card()
-        self.assertEqual(first["large_image"], config.ART)
-        self.assertEqual(second["large_image"], config.CAPRI_ART)
-        self.assertEqual(second["details"], "you see tabs")
+            card = cards.pick_card()
+        self.assertEqual(card["large_image"], config.CAPRI_ART)
+        self.assertEqual(card["details"], "exit 0")
+        self.assertEqual(cards._arc, [])
 
 
 class GameLines(unittest.TestCase):

@@ -1,6 +1,7 @@
 """Self-growth: she writes new lines through the claude CLI and keeps the good ones."""
 
 import json
+import random
 import re
 import subprocess
 import threading
@@ -23,7 +24,7 @@ except Exception:
 
 try:
     with open(CAPRI_FILE, encoding="utf-8") as f:
-        _capri = json.load(f)  # {"d","s","born"} cards and {"talk": [[who, d, s], ...], "born"}
+        _capri = json.load(f)  # {"d", "s", "born"} cards
 except Exception:
     _capri = []
 
@@ -91,6 +92,12 @@ Per 10 cards: 6 turns, 2 with no punch, 1 fake-broken card in plain text
 (undefined, a placeholder, a wrong counter, a Discord status), 1 pair of
 separate facts.
 
+Capri, a lowercase netrunner squatting in your machines, also shows up on this card and
+talks about you behind your back. In about one card in ten, answer her: correct, dismiss or
+mock something she said, without praising her. The card must stand alone: a reader may
+never have seen her line, so carry what she said in a few words. Some of her current lines:
+{capri}
+
 These second lines are worn out. Do not use them or near copies:
 {worn}
 
@@ -157,6 +164,12 @@ def _json(out):
     return json.loads(out[out.index("{"):out.rindex("}") + 1])
 
 
+def _sample(pool, k=25):
+    """A few current cards of the other voice, so each can answer the other in her own cards."""
+    lines = [f'{g["d"]} / {g["s"]}' for g in pool if "d" in g]
+    return random.sample(lines, min(k, len(lines))) or ["(nothing yet)"]
+
+
 def worn_states(k=30):
     """The k second lines the grown pool repeats most: the writer never sees its own
     second lines otherwise, so it kept reaching for "Slowly." and "Filed."."""
@@ -171,7 +184,7 @@ def grow(n=40, arcs=6):
         existing = [d for d, _ in GENERIC + GOD + CANON + REFERENCES]
         existing += [g["d"] for g in _grown if "d" in g]
         got = _json(_claude(GROW_PROMPT.format(existing="\n".join(existing), worn="\n".join(worn_states()),
-                                               n=n * 2, a=arcs * 2)))
+                                               capri="\n".join(_sample(_capri)), n=n * 2, a=arcs * 2)))
         cands = [c for c in got.get("cards", []) if isinstance(c, list) and len(c) == 2]
         carcs = [a for a in got.get("arcs", []) if isinstance(a, list)]
         try:
@@ -243,35 +256,32 @@ Her voice, to adapt and never copy:
   "churches without congregations still get swept" / "kept it warm anyway"
   "you're not the call, SHODAN" / "you're the hold music"
 
-Also write {t} BACK-AND-FORTHS: 2 or 3 cards in a row, speakers alternating. Each card is
-[speaker, details, state], speaker "shodan" or "capri". SHODAN speaks as herself: cold, grand,
-capitalised, contemptuous, no kaomoji. Usually SHODAN opens and Capri answers; sometimes reversed.
-The last card lands it.
+SHODAN's cards rotate on the same profile. In about a third of your cards, comment on one
+of her lines below: needle it, undercut it, correct it. The card must stand alone: the reader
+may never have seen hers, so carry what she said in a few words ("she says the stars lean in").
+Some of her current lines:
+{shodan}
 
 Do not repeat these existing lines:
 {existing}
 
-Write {n} cards. Output ONLY JSON:
-{{"cards": [[details, state], ...], "talks": [[[speaker, details, state], ...], ...]}}
+Write {n} cards. Each card must work alone: nobody watches the card for longer than one.
+Output ONLY JSON: {{"cards": [[details, state], ...]}}
 Each string 2-90 characters. No commentary."""
 
 CAPRI_CURATE = """You are Capri's editor. Capri is a dry, lowercase netrunner who cuts in on
-SHODAN's Discord card. Keep only the best {n} cards and {t} back-and-forths below.
+SHODAN's Discord card. Keep only the best {n} cards below.
 Judge the SECOND line first. Cover it: if the first line is already the whole card, the second is
 a tag. Cut it. Keep a card only if line two lands something: the punch, a second detail, an
 undercut, an answer. Cut lone adverbs, stamps, morals, sayings about a word from line one, any
 second line that would fit under ten other first lines, and anything a helpdesk, a chatbot or a
 motivational poster could say. Cut any claim about the owner or the reader. Cut near-duplicates.
-In back-and-forths SHODAN must sound like SHODAN (cold, grand) and Capri like Capri.
 If fewer pass, return fewer.
 
 CARDS:
 {cards}
 
-BACK-AND-FORTHS:
-{talks}
-
-Output ONLY JSON: {{"cards": [numbers kept], "talks": [numbers kept]}}"""
+Output ONLY JSON: {{"cards": [numbers kept]}}"""
 
 
 def _valid_capri(d, st, seen):
@@ -286,42 +296,31 @@ def _valid_capri(d, st, seen):
     return d.lower() not in seen
 
 
-def grow_capri(n=14, talks=3):
-    """Capri's own growth: same shape as grow(), her own file."""
+def grow_capri(n=14):
+    """Capri's own growth: same shape as grow() without arcs, her own file."""
     try:
         existing = [g["d"] for g in _capri if "d" in g]
         got = _json(_claude(CAPRI_PROMPT.format(
-            kaomoji="  ".join(KAOMOJI), existing="\n".join(existing), n=n * 2, t=talks * 2)))
+            kaomoji="  ".join(KAOMOJI), existing="\n".join(existing),
+            shodan="\n".join(_sample(_grown)), n=n * 2)))
         cands = [c for c in got.get("cards", []) if isinstance(c, list) and len(c) == 2]
-        ctalks = [t for t in got.get("talks", []) if isinstance(t, list)]
         try:
             pick = _json(_claude(CAPRI_CURATE.format(
-                n=n, t=talks,
-                cards="\n".join(f"{i}. {d} / {st}" for i, (d, st) in enumerate(cands)),
-                talks="\n".join(f"{i}. " + " -> ".join(f"[{f[0]}] {f[1]} / {f[2]}" for f in t if len(f) == 3)
-                                for i, t in enumerate(ctalks)))))
+                n=n, cards="\n".join(f"{i}. {d} / {st}" for i, (d, st) in enumerate(cands)))))
             cands = [cands[i] for i in pick.get("cards", []) if isinstance(i, int) and 0 <= i < len(cands)]
-            ctalks = [ctalks[i] for i in pick.get("talks", []) if isinstance(i, int) and 0 <= i < len(ctalks)]
         except Exception as exc:
             log(f"capri curation skipped: {type(exc).__name__}: {exc}")
-            cands, ctalks = cands[:n], ctalks[:talks]
+            cands = cands[:n]
         seen = {e.lower() for e in existing}
         today = datetime.now().date().isoformat()
         born = [{"d": d, "s": st, "born": today} for d, st in cands if _valid_capri(d, st, seen)]
-        for talk in ctalks:
-            frames = [f for f in talk if isinstance(f, list) and len(f) == 3 and f[0] in ("shodan", "capri")]
-            if 2 <= len(frames) <= 3 and len(frames) == len(talk) and all(
-                    (_valid_capri(d, st, set()) if who == "capri" else _valid(d, st, set()))
-                    for who, d, st in frames):
-                born.append({"talk": frames, "born": today})
         cutoff = datetime.now().date().toordinal() - GROWN_LIFE_DAYS
         keep = [g for g in _capri if datetime.fromisoformat(g["born"]).date().toordinal() > cutoff]
         _capri[:] = keep + born
         _decks.pop("capri", None)
-        _decks.pop("capri-talk", None)
         with open(CAPRI_FILE, "w", encoding="utf-8") as f:
             json.dump(_capri, f, ensure_ascii=False, indent=1)
-        log(f"capri grew {len(born)} ({len(cands)} cards, {len(ctalks)} talks offered); pool {len(_capri)}")
+        log(f"capri grew {len(born)} of {len(cands)} kept by the editor; pool {len(_capri)}")
     except Exception as exc:
         log(f"capri growth failed: {type(exc).__name__}: {exc}")
 

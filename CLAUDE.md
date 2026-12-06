@@ -87,13 +87,16 @@ recorded before running, so a failure waits a day.
 
 ## Capri (since 2026-12-06)
 
-Capri (the netrunner voice from `~/citadel`) cuts in on ~1 card in 4 (`CAPRI_SHARE`); 1 in 5
-of her turns (`CAPRI_TALK_SHARE`) is a 2-3 card back-and-forth with SHODAN, queued in `_arc`
-as `(details, state, speaker)`. On her cards `as_capri()` swaps the large image to
+Capri (the netrunner voice from `~/citadel`) cuts in on ~1 card in 4 (`CAPRI_SHARE`), each card
+on its own. No back-and-forths: USER 2026-12-06, "nobody is paying attention to it" across
+rotations. On her cards `as_capri()` swaps the large image to
 `CAPRI_ART` (`art/capri.png`, served raw from this public repo's `main`; `art/capri-grin.png` is
 the alternative) and puts SHODAN's box in the small badge.
 - Her lines grow with SHODAN's, same thread: `grow_capri()` (`CAPRI_PROMPT` + `CAPRI_CURATE`,
-  14 cards + 3 talks) into `grown-capri.json`, a separate file so SHODAN's pools never see them.
+  14 cards) into `grown-capri.json`, a separate file so SHODAN's pools never see them.
+- Async commentary instead: each writer gets 25 current cards of the other voice (`_sample()`);
+  about a third of Capri's cards needle a SHODAN line, about one in ten of SHODAN's answers Capri.
+  Every card carries what the other said, so it stands alone.
 - Lowercase, dry, kaomoji on about half. `_valid_capri()` allows non-ASCII only from
   `KAOMOJI` (all 32 probed live 2026-12-06). Add a kaomoji only after a live probe.
 - The card is public: her prompt forbids claims about the owner or reader and any real names,
