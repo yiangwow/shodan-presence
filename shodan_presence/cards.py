@@ -11,6 +11,9 @@ from .config import (
     ALT_BUTTONS,
     ART,
     BUTTONS,
+    CAPRI_ART,
+    CAPRI_SHARE,
+    CAPRI_TALK_SHARE,
     EPOCH,
     EYE,
     HOVER_RARE,
@@ -44,7 +47,8 @@ from .lines.quotes import (
 from .lines.weird import WEIRD
 from .lines.arcs import ARCS
 from .lines.games import REACTIVE
-from .growth import _grown
+from .lines.capri import CAPRI_HOVER, SHODAN_BADGE
+from .growth import _capri, _grown
 from .wall import _wall
 from .processes import _first_seen, scan_processes
 from .decks import draw
@@ -58,7 +62,7 @@ def mood(now):
 def silent_day(d):
     # deterministic ~monthly: same date always agrees, survives restarts
     return (d.toordinal() * 2654435761) % 29 == 7
-_arc = []  # queued (details, state) cards of an in-progress story arc
+_arc = []  # queued cards of an in-progress arc: (details, state) or (details, state, speaker)
 _recent = deque(maxlen=6)  # repetition guard over recent cards
 
 
@@ -90,6 +94,23 @@ _cycle = {"n": 6}  # rotations since last game/tool narration (6 = due now)
 def specimen_count():
     # deterministic from wall clock so it survives restarts and only climbs
     return 8_400_000 + int((time.time() - 1_767_225_600) * 0.7)  # ref: 1 Jan 2026
+
+
+def as_capri(card):
+    """Capri has the card: her picture large, SHODAN's box in the corner badge."""
+    card["large_image"] = CAPRI_ART
+    card["large_text"] = random.choice(CAPRI_HOVER)
+    card["small_image"] = ART
+    card["small_text"] = SHODAN_BADGE
+    return card
+
+
+def _say(card, frame):
+    """Put one queued frame on the card; a third item names the speaker."""
+    card["details"], card["state"] = frame[0], frame[1]
+    if len(frame) > 2 and frame[2] == "capri":
+        as_capri(card)
+    return card
 
 
 def pick_card():
@@ -124,10 +145,9 @@ def pick_card():
         card["details"], card["state"] = random.choice(WALL_CARDS)
         return card
 
-    if _arc:  # a story arc is mid-broadcast
+    if _arc:  # a story arc or a back-and-forth is mid-broadcast
         _flags["noguard"] = True
-        card["details"], card["state"] = _arc.pop(0)
-        return card
+        return _say(card, _arc.pop(0))
 
     known, unknown = scan_processes()
 
@@ -162,6 +182,18 @@ def pick_card():
     if now.hour < 6 and random.random() < 0.18:  # she degrades at night
         card["details"], card["state"] = draw("glitch", GLITCH + WEIRD)
         return card
+
+    if _capri and random.random() < CAPRI_SHARE:  # Capri cuts in
+        talks = [g["talk"] for g in _capri if "talk" in g]
+        if talks and random.random() < CAPRI_TALK_SHARE:  # a back-and-forth with SHODAN
+            _flags["noguard"] = True
+            frames = [(d, st, who) for who, d, st in draw("capri-talk", talks)]
+            _arc.extend(frames[1:])
+            return _say(card, frames[0])
+        cards = [(g["d"], g["s"]) for g in _capri if "d" in g]
+        if cards:
+            card["details"], card["state"] = draw("capri", cards)
+            return as_capri(card)
 
     roll = random.random()
 
