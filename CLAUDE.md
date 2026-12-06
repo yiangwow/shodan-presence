@@ -75,7 +75,12 @@ existing details line to avoid). `_valid()` rejects bad length, control
 chars, AI/tech words, em dashes, stutters, duplicates. Survivors go to
 `grown.json` (next to the live script, runtime-only), dealt at x3 so new
 material dominates; lines retire after `GROWN_LIFE_DAYS` (21). The attempt is
-recorded before running, so a failure waits a day. Outcome is logged:
+recorded before running, so a failure waits a day.
+- Second lines (2026-12-06): the writer and editor prompts carry the "where the turn
+  lives" rules: the second line must change what the first meant (an event, a second
+  fact, a literal answer, a decode) or be deliberately nothing; tags that just add dread
+  to line one ("Slowly.", "Filed.", "It has stopped.") are cut. `worn_states()` passes
+  the 30 most repeated grown second lines to the writer as banned. Outcome is logged:
 `grew N/M lines` or `growth failed: ...`. Needs WSL + the claude CLI logged in.
 - Timer gag: `start=1` (Unix epoch) → ~496,000-hour elapsed counter.
 

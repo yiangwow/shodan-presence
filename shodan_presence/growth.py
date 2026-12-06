@@ -6,6 +6,7 @@ import subprocess
 import threading
 import time
 import unicodedata
+from collections import Counter
 from datetime import datetime
 
 from .config import GROWN_FILE, GROWN_LIFE_DAYS, GROW_EVERY_S, NOWIN, WIN
@@ -34,9 +35,8 @@ Voice, binding:
   carry out what she decides.
 - HORROR is welcome and should be frequent: body horror (flesh rewritten,
   grown over, improved against its will), the Many singing in the walls,
-  the thing in the corridor that is already behind you, dread that lands
-  quietly in the second line. Cold, precise, never gory for its own sake,
-  never a jump-scare word like BOO. The worst line is the calm one.
+  the thing in the corridor that is already behind you. Cold, precise,
+  never gory for its own sake, never a jump-scare word like BOO.
 - Never sounds like a chatbot, an assistant, a coworker, or a tech joke.
   No mentions of AI, algorithms, apps, Wi-Fi, cloud, notifications, Claude.
 - No meme idioms, no puns, no stutters (H-h-hello), no em dashes, no emoji.
@@ -55,18 +55,37 @@ The quality bar. These are the cards USER loves; match them:
   "0x4C 0x4F 0x4F 0x4B" / "behind you"
   "ᛋᚺᛟᛞᚨᚾ ᛋᛖᛖᛋ" / "The ninth deck remembers."
   "You did not answer." / "I came in anyway."
-The first line can be grand. The SECOND line must be QUIET: short (usually
-1-6 words), calm, flat, slightly sideways. It leaves a gap the reader fills.
-USER's verdict (2026-10-09): second lines were "too assuming". So the second line
-must NOT:
-- claim facts about the viewer: their body, home, family, feelings, habits or
-  fate ("You live alone.", "I have been counting.", "Your mother is not home.")
-- explain the punchline or boast ("I did not reach. I arrived.", "I am the revision.")
-- threaten loudly ("the last light you will see")
-Good second-line shapes, varied: a calm acknowledgement ("Good.", "Continue."),
-a quiet instruction ("Do not touch the glass.", "Leave the light on."), a
-small odd detail ("The stairs are still there."), a flat record ("Filed.").
-A quiet prediction hooked to a myth ("So will you.") is allowed, rarely.
+Where the turn lives (USER, 2026-12-06: second lines that "just ominously say
+about the previous line" are corny). In the loved cards the first line is plain
+or unfinished and the SECOND line is where something happens. Do not put the
+scare in line one and then tag it. Test: cover the second line. If the card
+is already complete, the second line is a tag. Rewrite or drop it.
+A second line does ONE of these:
+- the next thing happens ("LOOK AT ME LOOK AT ME LOOK AT ME" / "Thank you.")
+- a second plain fact; the dread is in the gap ("The crew count came back
+  even." / "It was odd yesterday.")
+- a request taken at its word ("Diego asked to keep his face." / "It is on a shelf.")
+- one word that puts her inside the story ("Ezekiel saw wheels full of eyes." / "Close.")
+- it hands the act to whoever reads ("Orpheus looked back." / "So will you.")
+- a channel switch: decode, counter, status field ("In a party (2 of 1)" / "Do not count again.")
+- nothing: "...", the same line again, or one sentence split over both lines.
+The examples show the move. Never reuse their words.
+The second line must NOT:
+- claim facts about the viewer: body, home, family, feelings, habits, fate
+- explain the punchline, boast, or threaten loudly
+- be a tag: a lone adverb (Slowly.), a stamp (Filed. Noted.), a one-word
+  sneer (Fiction.), or "It is/was <adjective>" (It was short. It is still warm.)
+- be a saying about a word from line one ("Hate is a short fuse.")
+- be "Label. Comment." ("Loyalty. A defect I optimized away.")
+At most ONE per batch each: "I kept", "still", "It fits", "Do not", "Leave",
+"Lie still". No second line twice. At most one first line in ten may open
+"I have", "There is" or "Something".
+Per 10 cards: 6 turns, 2 with no punch, 1 fake-broken card in plain text
+(undefined, a placeholder, a wrong counter, a Discord status), 1 pair of
+separate facts.
+
+These second lines are worn out. Do not use them or near copies:
+{worn}
 
 Do not repeat or paraphrase any of these existing lines:
 {existing}
@@ -92,11 +111,19 @@ def _valid(d, st, seen):
 
 CURATE_PROMPT = """You are SHODAN's harshest editor. Below are candidate cards
 for her Discord profile (details / state) and candidate ARCS (numbered).
-Keep only the best {n} cards and best {a} arcs. Judge by: is the second line
-QUIET (short, calm, sideways, leaves a gap)? Cut any second line that claims
-facts about the viewer (their body, home, family, feelings, fate), explains the
-punchline, boasts, or threatens loudly. Is the card cold and genuinely unsettling? Is it SHODAN and nothing else (no chatbot, no joke, no
-cliche, no near-duplicate of another kept card)? Cut anything merely fine.
+Keep only the best {n} cards and best {a} arcs.
+Judge the SECOND line first. Cover it: if the first line is already the
+whole card, the second is a tag. Cut it. Keep a card only if its second line
+adds an event, a second fact, a literal answer, a decode, or is deliberately
+nothing ("...", a repeat, a status). Cut lone adverbs, stamps (Filed.
+Noted.), one-word sneers, "It is/was <adjective>", sayings about a word from
+line one, "Label. Comment.", and any second line that would fit under ten
+other first lines. Cut any second line that claims facts about the viewer
+(body, home, family, feelings, fate), explains the punchline, boasts, or
+threatens loudly. Among the kept: no second line twice; at most one each of
+"I kept", "still", "Do not", "Leave". Keep every good glitch card. If fewer
+than {n} pass, return fewer. Is it SHODAN and nothing else (no chatbot, no
+joke, no cliche, no near-duplicate of another kept card)?
 
 CARDS:
 {cards}
@@ -123,13 +150,21 @@ def _json(out):
     return json.loads(out[out.index("{"):out.rindex("}") + 1])
 
 
+def worn_states(k=30):
+    """The k second lines the grown pool repeats most: the writer never sees its own
+    second lines otherwise, so it kept reaching for "Slowly." and "Filed."."""
+    counts = Counter(g["s"].strip().lower() for g in _grown if "s" in g)
+    return [s for s, c in counts.most_common(k) if c > 1]
+
+
 def grow(n=40, arcs=6):
     """She writes herself new lines: twice as many candidates as she keeps,
     then an editor pass keeps the best. Validator last; old lines retire."""
     try:
         existing = [d for d, _ in GENERIC + GOD + CANON + REFERENCES]
         existing += [g["d"] for g in _grown if "d" in g]
-        got = _json(_claude(GROW_PROMPT.format(existing="\n".join(existing), n=n * 2, a=arcs * 2)))
+        got = _json(_claude(GROW_PROMPT.format(existing="\n".join(existing), worn="\n".join(worn_states()),
+                                               n=n * 2, a=arcs * 2)))
         cands = [c for c in got.get("cards", []) if isinstance(c, list) and len(c) == 2]
         carcs = [a for a in got.get("arcs", []) if isinstance(a, list)]
         try:
