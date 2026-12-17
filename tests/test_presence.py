@@ -17,7 +17,7 @@ os.environ["USERPROFILE"] = _HOME.name
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from shodan_presence import cards, config, decks, growth  # noqa: E402
-from shodan_presence.lines import arcs, games, quotes, weird  # noqa: E402
+from shodan_presence.lines import arcs, capri, games, quotes, weird  # noqa: E402
 
 
 def utf16_len(text):
@@ -47,7 +47,7 @@ class Sanitize(unittest.TestCase):
         pools = [quotes.GENERIC, quotes.GOD, quotes.CANON, quotes.REFERENCES, quotes.NIGHT,
                  quotes.MORNING, quotes.MONDAY, quotes.FRIDAY_NIGHT, quotes.WEEKEND,
                  quotes.REMEMBER, quotes.GLITCH, quotes.LISTENING_CARDS, quotes.WALL_CARDS,
-                 quotes.SILENT, weird.WEIRD]
+                 quotes.SILENT, quotes.KEPT, capri.CAPRI_KEPT, weird.WEIRD]
         pools += list(quotes.MOODS.values()) + list(arcs.ARCS)
         checked = 0
         for pool in pools:
@@ -119,6 +119,7 @@ class Capri(unittest.TestCase):
         growth._capri[:] = [{"d": "exit 0", "s": "nicest thing a process ever said to me", "born": "2026-12-06"}]
         decks._decks.pop("capri", None)
         with mock.patch.object(cards.random, "random", return_value=0.0), \
+                mock.patch.object(cards, "CAPRI_KEPT_SHARE", 0), \
                 mock.patch.object(cards, "scan_processes", return_value=([], [])), \
                 mock.patch.object(cards, "silent_day", return_value=False), \
                 mock.patch.object(cards, "datetime", mock.Mock(now=lambda: datetime(2026, 12, 7, 12, 0))):
@@ -126,6 +127,29 @@ class Capri(unittest.TestCase):
         self.assertEqual(card["large_image"], config.CAPRI_ART)
         self.assertEqual(card["details"], "exit 0")
         self.assertEqual(cards._arc, [])
+
+    def test_kept_lines_pass_both_validators(self):
+        for d, st in capri.CAPRI_KEPT:
+            self.assertTrue(growth._valid_capri(d, st, set()), d)
+        for d, st in quotes.KEPT:
+            self.assertTrue(growth._valid(d, st, set()), d)
+
+    def test_kept_lines_are_dealt_when_nothing_has_grown(self):
+        growth._capri[:] = []
+        decks._decks.pop("capri_kept", None)
+        with mock.patch.object(cards.random, "random", return_value=0.0), \
+                mock.patch.object(cards, "scan_processes", return_value=([], [])), \
+                mock.patch.object(cards, "silent_day", return_value=False), \
+                mock.patch.object(cards, "datetime", mock.Mock(now=lambda: datetime(2026, 12, 7, 12, 0))):
+            card = cards.pick_card()
+        self.assertIn((card["details"], card["state"]), capri.CAPRI_KEPT)
+        self.assertEqual(card["large_image"], config.CAPRI_ART)
+
+    def test_balance_caps_shodan_talk_and_old_runs(self):
+        batch = [["she says a", "x"], ["SHODAN b", "x"], ["the loud one c", "x"],
+                 ["old run, d", "x"], ["old run, she e", "x"], ["made soup", "x"]]
+        self.assertEqual([c[0] for c in growth._balanced(batch, her=2)],
+                         ["she says a", "SHODAN b", "old run, d", "made soup"])
 
 
 class GameLines(unittest.TestCase):

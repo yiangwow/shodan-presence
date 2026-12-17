@@ -18,6 +18,7 @@ ALT_BUTTONS = [  # rare second-button swaps — blink and it is back to normal
 # Capri's picture is served from this public repo (art/capri.png on main).
 CAPRI_ART = "https://raw.githubusercontent.com/yiangwow/shodan-presence/main/art/capri.png"
 CAPRI_SHARE = 0.25  # USER, 2026-12-06: about one card in four is Capri
+CAPRI_KEPT_SHARE = 1 / 3  # of her cards, how many come from the permanent CAPRI_KEPT list
 
 EYE = "https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/72x72/1f441.png"
 SMALL_TEXTS = ["Live feed.", "Recording.", "She sees."]  # corner-badge hover
