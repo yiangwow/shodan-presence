@@ -21,7 +21,7 @@ deploy scripts start it). The code is the `shodan_presence/` package, split
 | `lines/weird.py` | zalgo/drip helpers, `WEIRD`, `distort()` |
 | `lines/arcs.py` | `ARCS` (data only) |
 | `lines/games.py` | `REACTIVE`, `GAME_DIRS`, `HELPER_RE` (data only) |
-| `lines/capri.py` | `KAOMOJI` (probe-verified), Capri hover texts (data only) |
+| `lines/capri.py` | `KAOMOJI` (probe-verified), Capri hover texts, `CAPRI_KEPT` (data only) |
 | `decks.py` | `_decks`, `draw()` |
 | `growth.py` | `_grown` (grown.json), `_capri` (grown-capri.json), prompts, `_valid()`, `grow()`, `grow_capri()`, `maybe_grow()` |
 | `wall.py` | `_wall`, `watch_wall()` and the overlay |
@@ -37,7 +37,7 @@ Rules that keep the split safe:
   → `cards` → `app`. `decks` exists only to break the `growth` ↔ `cards` loop.
 - Runtime files live in `DATA_DIR`, next to the package, never inside it: the deploy
   scripts delete and recopy `shodan_presence/`.
-- Tests: `python -m unittest discover -s tests` with the venv's python (12 small checks; they point HOME at a
+- Tests: `python -m unittest discover -s tests` with the venv's python (15 small checks; they point HOME at a
   temp folder first, so the live data is not touched).
 
 Card modes, picked per rotation by weighted roll:
@@ -94,8 +94,13 @@ rotations. On her cards `as_capri()` swaps the large image to
 the alternative) and puts SHODAN's box in the small badge.
 - Her lines grow with SHODAN's, same thread: `grow_capri()` (`CAPRI_PROMPT` + `CAPRI_CURATE`,
   14 cards) into `grown-capri.json`, a separate file so SHODAN's pools never see them.
+- `CAPRI_KEPT` (2026-12-17): hand-picked cards USER approved. They never retire and fill a third
+  of her cards (`CAPRI_KEPT_SHARE`). SHODAN's twin is `KEPT` in `quotes.py`, weighted x20 because
+  the grown pool (about 950 cards at x3) buries a small list.
+- Her subject is her own life. The growth had drifted to 53% cards about SHODAN and 17% "old run,"
+  (2026-12-17), so the prompt asks for one in five and `_balanced()` caps a batch at 4 and 1.
 - Async commentary instead: each writer gets 25 current cards of the other voice (`_sample()`);
-  about a third of Capri's cards needle a SHODAN line, about one in ten of SHODAN's answers Capri.
+  about one in five of Capri's cards needles a SHODAN line, about one in ten of SHODAN's answers Capri.
   Every card carries what the other said, so it stands alone.
 - Lowercase, dry, kaomoji on about half. `_valid_capri()` allows non-ASCII only from
   `KAOMOJI` (all 32 probed live 2026-12-06). Add a kaomoji only after a live probe.

@@ -12,8 +12,8 @@ from datetime import datetime
 
 from .config import CAPRI_FILE, GROWN_FILE, GROWN_LIFE_DAYS, GROW_EVERY_S, NOWIN, WIN
 from .store import _state, log, save_state
-from .lines.quotes import CANON, GENERIC, GOD, REFERENCES
-from .lines.capri import KAOMOJI, KAOMOJI_CHARS
+from .lines.quotes import CANON, GENERIC, GOD, KEPT, REFERENCES
+from .lines.capri import CAPRI_KEPT, KAOMOJI, KAOMOJI_CHARS
 from .decks import _decks
 
 try:
@@ -181,10 +181,11 @@ def grow(n=40, arcs=6):
     """She writes herself new lines: twice as many candidates as she keeps,
     then an editor pass keeps the best. Validator last; old lines retire."""
     try:
-        existing = [d for d, _ in GENERIC + GOD + CANON + REFERENCES]
+        existing = [d for d, _ in GENERIC + GOD + CANON + REFERENCES + KEPT]
         existing += [g["d"] for g in _grown if "d" in g]
+        kept = [{"d": d, "s": s} for d, s in CAPRI_KEPT]
         got = _json(_claude(GROW_PROMPT.format(existing="\n".join(existing), worn="\n".join(worn_states()),
-                                               capri="\n".join(_sample(_capri)), n=n * 2, a=arcs * 2)))
+                                               capri="\n".join(_sample(_capri + kept)), n=n * 2, a=arcs * 2)))
         cands = [c for c in got.get("cards", []) if isinstance(c, list) and len(c) == 2]
         carcs = [a for a in got.get("arcs", []) if isinstance(a, list)]
         try:
@@ -256,9 +257,16 @@ Her voice, to adapt and never copy:
   "churches without congregations still get swept" / "kept it warm anyway"
   "you're not the call, SHODAN" / "you're the hold music"
 
-SHODAN's cards rotate on the same profile. In about a third of your cards, comment on one
-of her lines below: needle it, undercut it, correct it. The card must stand alone: the reader
-may never have seen hers, so carry what she said in a few words ("she says the stars lean in").
+Most cards are her own life, with SHODAN nowhere in them: the body she lost track of (a hand
+that fell asleep somewhere, a chair somebody moved), her things (a plant, a spider in the case, a
+red folder), her bad habits, small crimes, odd jobs, what she is sentimental about. Each card opens
+its own way. At most ONE card in the batch may open with "old run," and at most one may be a bet, a
+corpo cloud, the router or "question nobody asked": those openings are worn out.
+
+SHODAN's cards rotate on the same profile. In about one card in five, and no more, comment on one
+of her lines below (and find another way in than "she says ..."): needle it, undercut it,
+correct it. The card must stand alone: the reader may never have seen hers, so carry what she
+said in a few words ("she says the stars lean in").
 Some of her current lines:
 {shodan}
 
@@ -276,6 +284,7 @@ a tag. Cut it. Keep a card only if line two lands something: the punch, a second
 undercut, an answer. Cut lone adverbs, stamps, morals, sayings about a word from line one, any
 second line that would fit under ten other first lines, and anything a helpdesk, a chatbot or a
 motivational poster could say. Cut any claim about the owner or the reader. Cut near-duplicates.
+Prefer cards about her own life: keep at most {her} about SHODAN, and at most one that opens "old run,".
 If fewer pass, return fewer.
 
 CARDS:
@@ -296,21 +305,43 @@ def _valid_capri(d, st, seen):
     return d.lower() not in seen
 
 
-def grow_capri(n=14):
+ABOUT_HER = re.compile(r"\b(shodan|she|she's|her|loud one|daemon)\b", re.I)
+
+
+def _balanced(cards, her):
+    """The prompt asks for mostly her own life; this holds it. Asked for a third, the writer
+    gave 53% SHODAN cards and 17% "old run," (measured 2026-12-17 over 268 cards)."""
+    kept, about_her, runs = [], 0, 0
+    for card in cards:
+        first = str(card[0])
+        if first.lower().startswith("old run"):
+            runs += 1
+            if runs > 1:
+                continue
+        elif ABOUT_HER.search(first):
+            about_her += 1
+            if about_her > her:
+                continue
+        kept.append(card)
+    return kept
+
+
+def grow_capri(n=14, her=4):
     """Capri's own growth: same shape as grow() without arcs, her own file."""
     try:
-        existing = [g["d"] for g in _capri if "d" in g]
+        existing = [g["d"] for g in _capri if "d" in g] + [d for d, _ in CAPRI_KEPT]
         got = _json(_claude(CAPRI_PROMPT.format(
             kaomoji="  ".join(KAOMOJI), existing="\n".join(existing),
             shodan="\n".join(_sample(_grown)), n=n * 2)))
         cands = [c for c in got.get("cards", []) if isinstance(c, list) and len(c) == 2]
         try:
             pick = _json(_claude(CAPRI_CURATE.format(
-                n=n, cards="\n".join(f"{i}. {d} / {st}" for i, (d, st) in enumerate(cands)))))
+                n=n, her=her, cards="\n".join(f"{i}. {d} / {st}" for i, (d, st) in enumerate(cands)))))
             cands = [cands[i] for i in pick.get("cards", []) if isinstance(i, int) and 0 <= i < len(cands)]
         except Exception as exc:
             log(f"capri curation skipped: {type(exc).__name__}: {exc}")
             cands = cands[:n]
+        cands = _balanced(cands, her)
         seen = {e.lower() for e in existing}
         today = datetime.now().date().isoformat()
         born = [{"d": d, "s": st, "born": today} for d, st in cands if _valid_capri(d, st, seen)]

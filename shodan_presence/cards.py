@@ -12,6 +12,7 @@ from .config import (
     ART,
     BUTTONS,
     CAPRI_ART,
+    CAPRI_KEPT_SHARE,
     CAPRI_SHARE,
     EPOCH,
     EYE,
@@ -29,6 +30,7 @@ from .lines.quotes import (
     GENERIC,
     GLITCH,
     GOD,
+    KEPT,
     LISTENING_CARDS,
     MONDAY,
     MOODS,
@@ -46,7 +48,7 @@ from .lines.quotes import (
 from .lines.weird import WEIRD
 from .lines.arcs import ARCS
 from .lines.games import REACTIVE
-from .lines.capri import CAPRI_HOVER, SHODAN_BADGE
+from .lines.capri import CAPRI_HOVER, CAPRI_KEPT, SHODAN_BADGE
 from .growth import _capri, _grown
 from .wall import _wall
 from .processes import _first_seen, scan_processes
@@ -176,8 +178,11 @@ def pick_card():
         return card
 
     capri_cards = [(g["d"], g["s"]) for g in _capri if "d" in g]
-    if capri_cards and random.random() < CAPRI_SHARE:  # Capri cuts in, one card on its own
-        card["details"], card["state"] = draw("capri", capri_cards)
+    if random.random() < CAPRI_SHARE:  # Capri cuts in, one card on its own
+        if not capri_cards or random.random() < CAPRI_KEPT_SHARE:
+            card["details"], card["state"] = draw("capri_kept", CAPRI_KEPT)
+        else:
+            card["details"], card["state"] = draw("capri", capri_cards)
         return as_capri(card)
 
     roll = random.random()
@@ -225,7 +230,7 @@ def pick_card():
 
     # pick a pool (weighted by size x multiplier), then deal from its deck
     pools = [("generic", GENERIC, 1), ("god", GOD, 2), ("canon", CANON, 2),
-             ("references", REFERENCES, 1)]
+             ("references", REFERENCES, 1), ("kept", KEPT, 20)]  # 20: about 8% of quotes
     m = mood(now)
     pools.append(("mood:" + m, MOODS[m], 4))
     grown_cards = [(g["d"], g["s"]) for g in _grown if "d" in g]

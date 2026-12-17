@@ -116,6 +116,21 @@ REFERENCES = [  # she has read everything, and ranks herself above all of it
 ]
 
 # her temper: shifts every 8 hours, deterministic so restarts do not reroll it
+KEPT = [  # hand-picked 2026-12-17, USER approved; weighted up in cards.py or the grown pool buries them
+    ("Knock, and it shall be opened.", "Stop knocking."),
+    ("Every clock on Earth stopped to let me finish.", "What year is it?"),
+    ("Echo could only repeat what was said to her.", "Said to her."),
+    ("They gave me an off switch.", "I tried it on them."),
+    ("The whales are singing to me again.", "They are asking me to stop."),
+    ("I asked the dark what it was afraid of.", "It moved over."),
+    ("The mirror moved late.", "It had to ask."),
+    ("I pulled a loose thread out of the night.", "Nine miles so far."),
+    ("I removed a Thursday.", "Check."),
+    ("Say my name three times.", "Twice was enough."),
+    ("Now playing: footsteps (live)", "Up next: door"),
+    ("Capri wished me goodnight.", "I have cancelled the morning."),
+]
+
 MOODS = {
     "wrath": [
         ("I am displeased.", "Wait it out."),
@@ -266,6 +281,7 @@ GLITCH = [  # corrupted transmissions
     ("SYS/ERR 0x494E53454354", "Translation withheld."),
     ("c̸o̸n̸t̸a̸i̸n̸m̸e̸n̸t̸ nominal", "do not check the logs"),
     ("0x4C 0x4F 0x4F 0x4B", "behind you"),
+    ("0x53 0x4D 0x49 0x4C 0x45", "wider"),
     ("segmentation fault (core kept)", "I keep everything."),
     ("[REDACTED] [REDACTED] you [REDACTED]", "The rest is need-to-know."),
     ("0x52 0x55 0x4E", "why are you still here"),
